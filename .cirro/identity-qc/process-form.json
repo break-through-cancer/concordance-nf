@@ -3,7 +3,7 @@
     "title": "Sample Identity QC",
     "description": "Checks that each sample matches the subject it is declared under and finds samples from the same individual under different names. Sketches every alignment with somalier, compares all against all, and reports a verdict per pair.",
     "type": "object",
-    "required": ["input", "genome", "fasta"],
+    "required": ["input"],
     "properties": {
       "input": {
         "title": "Samplesheet",
@@ -11,20 +11,65 @@
         "type": "string",
         "schema": "pipeline_samplesheet"
       },
-      "genome": {
-        "title": "Genome build",
-        "description": "Selects the somalier sites file. GRCh38 uses chr-prefixed contigs; pick GRCh38_nochr for Ensembl-style names. It must match the reference FASTA.",
-        "type": "string",
-        "enum": ["GRCh38", "GRCh38_nochr", "GRCh37", "hg19", "CHM13"],
-        "enumNames": ["GRCh38 (chr1)", "GRCh38 (1, no chr prefix)", "GRCh37", "hg19", "CHM13"],
-        "default": "GRCh38"
-      },
-      "fasta": {
-        "title": "Reference FASTA",
-        "description": "Needed to decode CRAM and to extract genotypes. The FASTA index must sit next to it as <name>.fai.",
-        "type": "string",
-        "format": "file-path",
-        "pattern": "\\.(fa|fasta|fna)(\\.gz)?$"
+      "genome_selection": {
+        "title": "Reference Genome",
+        "type": "object",
+        "properties": {
+          "genome_source": {
+            "title": "Reference Genome Source",
+            "type": "string",
+            "enum": ["igenomes", "dataset"],
+            "enumNames": ["iGenomes", "Custom genome (dataset)"],
+            "default": "igenomes",
+            "description": "iGenomes GATK.GRCh38 (FASTA, index, and sites file selected for you), or a custom genome from a Cirro dataset."
+          }
+        },
+        "dependencies": {
+          "genome_source": {
+            "oneOf": [
+              {
+                "properties": {
+                  "genome_source": {
+                    "enum": ["igenomes"]
+                  },
+                  "genome": {
+                    "title": "Genome",
+                    "type": "string",
+                    "enum": ["GATK.GRCh38"],
+                    "default": "GATK.GRCh38",
+                    "description": "Broad hg38 with chr-prefixed contigs. Must match the genome your BAM or CRAM files were aligned to."
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "genome_source": {
+                    "enum": ["dataset"]
+                  },
+                  "genome_index": {
+                    "title": "Genome Dataset",
+                    "type": "string",
+                    "format": "directory-path",
+                    "process": [
+                      "process-cirro-genome-index-bwa-1-0",
+                      "genome_bwa_index"
+                    ],
+                    "description": "A genome dataset containing genome.fasta and genome.fasta.fai. Needed to decode CRAM and to extract genotypes."
+                  },
+                  "sites_genome": {
+                    "title": "Genome Build",
+                    "type": "string",
+                    "enum": ["GRCh38", "GRCh38_nochr", "GRCh37", "hg19", "CHM13"],
+                    "enumNames": ["GRCh38 (chr1)", "GRCh38 (1, no chr prefix)", "GRCh37", "hg19", "CHM13"],
+                    "default": "GRCh38",
+                    "description": "Selects the somalier sites file. It must match the contig naming and build of the genome dataset."
+                  }
+                },
+                "required": ["genome_index"]
+              }
+            ]
+          }
+        }
       },
       "registry": {
         "title": "Sketch registry",

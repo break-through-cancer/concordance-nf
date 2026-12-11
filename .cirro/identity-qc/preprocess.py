@@ -8,6 +8,10 @@ after the run has been submitted.
 
 It also rewrites the sheet with surrounding whitespace removed and blank rows
 dropped, and turns the registry folder into a path a glob can extend.
+
+The genome choice arrives as form fields (genome_source, genome, genome_index,
+sites_genome). They are translated into the pipeline's genome, fasta and fai
+parameters and removed, since the pipeline does not read them.
 """
 import re
 
@@ -18,6 +22,9 @@ ALIGNMENT_SUFFIXES = (".bam", ".cram", ".vcf", ".vcf.gz", ".bcf", ".bcf.gz",
                       ".gvcf", ".gvcf.gz", ".g.vcf", ".g.vcf.gz")
 INDEX_SUFFIXES = (".bai", ".crai", ".csi", ".tbi")
 MAX_REPORTED = 15
+IGENOMES = ("GATK.GRCh38",)
+DEFAULT_SITES_GENOME = "GRCh38"
+GENOME_FORM_ONLY = ("genome_source", "genome_index", "sites_genome")
 
 
 def normalize_rows(rows):
@@ -87,6 +94,29 @@ def validate_rows(rows, columns):
     return problems
 
 
+def resolve_genome(params):
+    """Translate the genome form fields into the pipeline's parameters.
+
+    iGenomes selects the FASTA from the genome key, so no fasta is set. A custom
+    genome dataset holds genome.fasta and genome.fasta.fai, and the sites file
+    comes from the build chosen beside it.
+    """
+    source = params.get("genome_source") or "igenomes"
+    if source == "dataset":
+        index = strip_trailing_slash(params.get("genome_index") or "")
+        if not index:
+            raise ValueError("Custom genome selected but no genome dataset was picked.")
+        return {
+            "genome": params.get("sites_genome") or DEFAULT_SITES_GENOME,
+            "fasta": f"{index}/genome.fasta",
+            "fai": f"{index}/genome.fasta.fai",
+        }
+    genome = params.get("genome") or IGENOMES[0]
+    if genome not in IGENOMES:
+        raise ValueError(f"Unknown iGenomes genome '{genome}'. Known: {', '.join(IGENOMES)}.")
+    return {"genome": genome}
+
+
 def describe(rows):
     subjects = {}
     for row in rows:
@@ -125,6 +155,12 @@ def main():
 
     pd.DataFrame(rows, columns=columns).to_csv(path, index=None)
 
+    resolved = resolve_genome(ds.params)
+    for key in GENOME_FORM_ONLY:
+        ds.remove_param(key, force=True)
+    for key, value in resolved.items():
+        ds.add_param(key, value, overwrite=True)
+
     registry = ds.params.get("registry")
     if registry:
         ds.add_param("registry", strip_trailing_slash(registry))
@@ -133,6 +169,7 @@ def main():
 
     samples, subjects, singles = describe(rows)
     print(f"[INFO] {samples} samples under {subjects} subjects ({singles} subjects with a single sample)")
+    print(f"[INFO] Genome: {resolved['genome']}{' (custom dataset)' if 'fasta' in resolved else ''}")
     print(f"[INFO] Registry: {'yes' if registry else 'no'}")
 
 

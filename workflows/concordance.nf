@@ -20,25 +20,27 @@ workflow CONCORDANCE {
     if ( !params.input ) {
         error "--input is required (samplesheet CSV). Run with --help for the column spec."
     }
-    if ( !params.fasta ) {
-        error "--fasta is required. somalier extract always needs the reference, " +
-              "and CRAM cannot be decoded without it."
-    }
 
     def genome_cfg = params.genomes.containsKey(params.genome) ? params.genomes[params.genome] : null
     if ( !params.sites && !genome_cfg ) {
         error "Unknown --genome '${params.genome}' and no --sites given. " +
               "Known genomes: ${params.genomes.keySet().join(', ')}"
     }
+    def fasta_path = params.fasta ?: genome_cfg?.fasta
+    if ( !fasta_path ) {
+        def igenomes = params.genomes.findAll { _name, cfg -> cfg.fasta }.keySet().join(', ')
+        error "--fasta is required unless --genome is an iGenomes entry (${igenomes}). " +
+              "somalier extract always needs the reference, and CRAM cannot be decoded without it."
+    }
     def sites_path = params.sites ?: genome_cfg.sites
-    def fai_path   = params.fai   ?: "${params.fasta}.fai"
+    def fai_path   = params.fai   ?: "${fasta_path}.fai"
 
     if ( params.run_ancestry.toString().toBoolean() && !params.ancestry_labels ) {
         error "--run_ancestry needs --ancestry_labels (and --ancestry_labelled_dir)."
     }
 
     ch_samplesheet = Channel.value( file(params.input, checkIfExists: true) )
-    ch_fasta       = Channel.value( [ [id: 'reference'],    file(params.fasta, checkIfExists: true) ] )
+    ch_fasta       = Channel.value( [ [id: 'reference'],    file(fasta_path,   checkIfExists: true) ] )
     ch_fai         = Channel.value( [ [id: 'reference'],    file(fai_path,     checkIfExists: true) ] )
     ch_sites       = Channel.value( [ [id: params.genome],  file(sites_path,   checkIfExists: true) ] )
 

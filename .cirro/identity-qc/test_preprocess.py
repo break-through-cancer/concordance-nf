@@ -78,6 +78,42 @@ def test_strip_trailing_slash():
     assert pre.strip_trailing_slash(" s3://b/ds/data// ") == "s3://b/ds/data"
 
 
+def test_igenomes_selects_the_genome_and_sets_no_fasta():
+    assert pre.resolve_genome({"genome_source": "igenomes", "genome": "GATK.GRCh38"}) == {"genome": "GATK.GRCh38"}
+    assert pre.resolve_genome({}) == {"genome": "GATK.GRCh38"}
+
+
+def test_unknown_igenomes_genome_is_refused():
+    try:
+        pre.resolve_genome({"genome_source": "igenomes", "genome": "mm10"})
+    except ValueError as err:
+        assert "mm10" in str(err)
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_custom_genome_builds_fasta_and_fai_without_a_double_slash():
+    out = pre.resolve_genome({"genome_source": "dataset", "genome_index": "s3://b/ds/data/",
+                              "sites_genome": "GRCh37"})
+    assert out == {"genome": "GRCh37", "fasta": "s3://b/ds/data/genome.fasta",
+                   "fai": "s3://b/ds/data/genome.fasta.fai"}
+    assert pre.resolve_genome({"genome_source": "dataset", "genome_index": "s3://b/ds/data"})["genome"] == "GRCh38"
+
+
+def test_custom_genome_needs_a_dataset():
+    for index in (None, "", "  /"):
+        try:
+            pre.resolve_genome({"genome_source": "dataset", "genome_index": index})
+        except ValueError as err:
+            assert "no genome dataset" in str(err)
+        else:
+            raise AssertionError("expected ValueError")
+
+
+def test_form_only_fields_are_the_ones_resolve_reads():
+    assert set(pre.GENOME_FORM_ONLY) == {"genome_source", "genome_index", "sites_genome"}
+
+
 def test_describe_counts_subjects_and_singletons():
     rows = [row("a", "p1"), row("b", "p1"), row("c", "p2")]
     assert pre.describe(rows) == (3, 2, 1)

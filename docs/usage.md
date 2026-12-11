@@ -50,6 +50,20 @@ the `sample` value.
 
 Sample ids may contain only letters, digits, `.`, `_` and `-`.
 
+## Reference Genome
+
+`--genome GATK.GRCh38` selects the Broad hg38 reference from iGenomes, with its
+index and the matching somalier sites file, so `--fasta` may be omitted:
+
+```bash
+nextflow run break-through-cancer/concordance-nf -profile docker --input samplesheet.csv --genome GATK.GRCh38 --outdir results
+```
+
+The FASTA is read from `--igenomes_base`, which defaults to the public
+`s3://ngi-igenomes/igenomes` mirror. An explicit `--fasta` always wins. Any other
+genome key needs `--fasta`, as before. The contigs of GATK.GRCh38 carry the `chr`
+prefix, so it pairs with the `GRCh38` sites file.
+
 ## Building a registry
 
 Point `--registry` at a directory and publish each run's sketches into it:
@@ -72,7 +86,9 @@ reports the count as `n_pairs_registry_only_skipped`.
 
 `.cirro/` holds two processes. Sample Identity QC takes the samplesheet as a
 table in the launch form. Sketch Registry merges the sketches of identity QC
-runs into one dataset, which a later identity QC run takes as its registry. See
+runs into one dataset, which a later identity QC run takes as its registry. The
+identity QC form offers iGenomes (GATK.GRCh38) or a custom genome dataset holding
+`genome.fasta` and `genome.fasta.fai`. See
 `.cirro/README.md` for the ids, the definition values, and the data-sharing
 caution.
 

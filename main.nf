@@ -45,11 +45,13 @@ def helpMessage() {
                                          expected, not flagged
                               sex        (optional) male | female | unknown
                               batch      (optional) free-text grouping label
-        --fasta             Reference FASTA. Required for CRAM.
+        --fasta             Reference FASTA. Required for CRAM unless --genome is an
+                            iGenomes entry (GATK.GRCh38), which supplies it.
 
     Reference:
-        --genome            GRCh38 | GRCh38_nochr | GRCh37 | hg19 | CHM13 | GRCh38_rna
+        --genome            GATK.GRCh38 | GRCh38 | GRCh38_nochr | GRCh37 | hg19 | CHM13 | GRCh38_rna
                             (default: GRCh38 - UCSC-style `chr` contigs)
+        --igenomes_base     Root of the iGenomes layout (default: s3://ngi-igenomes/igenomes)
         --fai               Defaults to <fasta>.fai
         --sites             Override the per-genome somalier sites VCF
 

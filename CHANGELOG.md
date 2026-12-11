@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- iGenomes support: `--genome GATK.GRCh38` supplies the reference FASTA, so
+  `--fasta` is optional for it. `--igenomes_base` sets the root of the layout. An
+  explicit `--fasta` still wins, and other genome keys still need one.
+- The Cirro identity QC form chooses between iGenomes (GATK.GRCh38) and a custom
+  genome dataset. `preprocess.py` translates the choice into the genome, fasta,
+  and fai parameters.
 - Cirro configuration in `.cirro/`: a Sample Identity QC process whose
   samplesheet is a structured input, and a Sketch Registry process that merges
   the sketches of identity QC runs into one registry dataset. Each ships with an
