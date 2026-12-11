@@ -37,7 +37,7 @@
                     "type": "string",
                     "enum": ["GATK.GRCh38"],
                     "default": "GATK.GRCh38",
-                    "description": "Broad hg38 with chr-prefixed contigs. Must match the genome your BAM or CRAM files were aligned to."
+                    "description": "Broad hg38 with chr-prefixed contigs. Selects the reference FASTA and the GRCh38 sites file. Must match the genome your BAM or CRAM files were aligned to."
                   }
                 }
               },

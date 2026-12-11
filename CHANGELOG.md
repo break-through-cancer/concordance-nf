@@ -4,7 +4,9 @@
 
 - iGenomes support: `--genome GATK.GRCh38` supplies the reference FASTA, so
   `--fasta` is optional for it. `--igenomes_base` sets the root of the layout. An
-  explicit `--fasta` still wins, and other genome keys still need one.
+  explicit `--fasta` still wins, and other genome keys still need one. Each
+  iGenomes entry names its sites build, so the sites file follows from the genome
+  and the URL is held once. Trailing slashes on `--igenomes_base` are ignored.
 - The Cirro identity QC form chooses between iGenomes (GATK.GRCh38) and a custom
   genome dataset. `preprocess.py` translates the choice into the genome, fasta,
   and fai parameters.

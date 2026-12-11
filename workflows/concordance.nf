@@ -32,7 +32,11 @@ workflow CONCORDANCE {
         error "--fasta is required unless --genome is an iGenomes entry (${igenomes}). " +
               "somalier extract always needs the reference, and CRAM cannot be decoded without it."
     }
-    def sites_path = params.sites ?: genome_cfg.sites
+    def build_cfg = genome_cfg?.build ? params.genomes[genome_cfg.build] : genome_cfg
+    if ( genome_cfg?.build && !build_cfg ) {
+        error "Genome '${params.genome}' names build '${genome_cfg.build}', which is not in conf/genomes.config."
+    }
+    def sites_path = params.sites ?: build_cfg.sites
     def fai_path   = params.fai   ?: "${fasta_path}.fai"
 
     if ( params.run_ancestry.toString().toBoolean() && !params.ancestry_labels ) {

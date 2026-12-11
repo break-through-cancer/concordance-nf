@@ -60,9 +60,13 @@ nextflow run break-through-cancer/concordance-nf -profile docker --input samples
 ```
 
 The FASTA is read from `--igenomes_base`, which defaults to the public
-`s3://ngi-igenomes/igenomes` mirror. An explicit `--fasta` always wins. Any other
-genome key needs `--fasta`, as before. The contigs of GATK.GRCh38 carry the `chr`
-prefix, so it pairs with the `GRCh38` sites file.
+`s3://ngi-igenomes/igenomes` mirror; trailing slashes are ignored. An explicit
+`--fasta` always wins. Any other genome key needs `--fasta`, as before.
+
+Each iGenomes entry names its somalier sites build in `conf/genomes.config`.
+GATK.GRCh38 names `GRCh38`, whose contigs carry the `chr` prefix, so the sites file
+follows from the genome choice. Adding an iGenomes genome means adding one entry
+with a `fasta` and a `build`.
 
 ## Building a registry
 
