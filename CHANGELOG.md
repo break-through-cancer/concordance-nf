@@ -18,6 +18,19 @@
   directories, optionally extending an earlier one. Identical sketches merge
   silently; a sample id with differing content stops the merge unless
   `--on_conflict replace` is given.
+- The registry manifest records the subject of every sample, read from the
+  `concordance.samples.tsv` of each identity QC result, so a match against
+  history is a verdict. An identical or related registry sample under the same
+  subject is `CONFIRMED_MATCH`; under a different subject it is
+  `UNEXPECTED_DUPLICATE` (identical, FAIL) or `UNEXPECTED_RELATEDNESS` (WARN);
+  a same-subject registry sample that disagrees is `SAMPLE_SWAP`. Plainly
+  unrelated registry pairs stay out of the table. A registry with no subjects,
+  built before this change, keeps the old `REGISTRY_MATCH` warning. Merging the
+  same sketches again, with the old registry as `--previous_registry`, fills the
+  subjects in. The same sample under two subjects stops the merge unless
+  `--on_conflict replace` is given.
+- Registry samples no longer count toward the run's pass, warn, and fail totals
+  or the `--fail_on_discordance` exit code. They remain in the sample table.
 - A registry sketch for a sample in the current run is skipped, so a registry
   built from earlier runs no longer aborts the pipeline on an input file name
   collision.

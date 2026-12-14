@@ -66,8 +66,10 @@ workflow CONCORDANCE {
         .toList()
         .map { ids -> [ ids ] }   // combine would otherwise spread the list
 
-    ch_registry = params.registry
-        ? Channel.fromPath("${params.registry}/**.somalier", checkIfExists: true)
+    def registry_dir = params.registry ? params.registry.toString().replaceFirst(/\/+$/, '') : null
+
+    ch_registry = registry_dir
+        ? Channel.fromPath("${registry_dir}/**.somalier", checkIfExists: true)
             .combine( ch_current_ids )
             .filter { sketch, ids ->
                 def in_this_run = ids.contains( sketch.name.replaceFirst(/\.somalier$/, '') )
@@ -119,6 +121,12 @@ workflow CONCORDANCE {
 
     ch_ancestry = SOMALIER_ANCESTRY.out.tsv.map { _m, f -> f }.ifEmpty( [] )
 
+    // the manifest records each registry sample's subject, which turns a match
+    // against history into a verdict instead of a warning. Registries built
+    // before subjects were stored have none, and every match stays a warning.
+    def registry_manifest = registry_dir ? file("${registry_dir}/registry_manifest.tsv") : null
+    ch_registry_manifest = Channel.value( registry_manifest?.exists() ? registry_manifest : [] )
+
     // ---- verdicts against the declared identity structure ------------------
     ch_report_script = Channel.value( file("${projectDir}/bin/concordance_report.py", checkIfExists: true) )
 
@@ -128,6 +136,7 @@ workflow CONCORDANCE {
         ch_contam_pairs,
         ch_contam_samples,
         ch_ancestry,
+        ch_registry_manifest,
         ch_report_script
     )
 

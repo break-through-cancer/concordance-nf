@@ -55,6 +55,7 @@ PAIRS = [
     ("S2", "S4", 0.006, 1890, N),
     ("S5", "S9", 0.002, 1955, N),
     ("R1", "R2", 0.990, 4,    N),      # registry-only pair, must be skipped
+    ("S4", "R2", 0.004, 1900, N),      # unrelated to a registry sample
 ]
 
 # sample -> (somalier_sex_code, gt_depth, n_hom_ref, n_het, n_hom_alt, charr,
@@ -231,6 +232,54 @@ def main():
                 failures.append("missing %s" % name)
             elif not open(p).readline().startswith("# id:"):
                 failures.append("%s missing MultiQC header" % name)
+
+        # ---- registry subjects ----
+        def with_manifest(rows):
+            manifest = os.path.join(d, "registry_manifest.tsv")
+            with open(manifest, "w") as fh:
+                fh.write("sample\tsubject\tsha256\tbytes\tsource\n")
+                for sample, subject in rows:
+                    fh.write("%s\t%s\tx\t1\tfresh\n" % (sample, subject))
+            outdir = os.path.join(d, "out_registry")
+            proc = subprocess.run(cmd[:-6] + ["--registry-manifest", manifest, "--outdir", outdir,
+                                              "--min-sites", "1000", "--min-depth", "5"],
+                                  capture_output=True, text=True)
+            if proc.returncode != 0:
+                print(proc.stderr)
+                failures.append("report with a registry manifest exited %d" % proc.returncode)
+                return {}, {}
+            verdicts, notes = {}, {}
+            with open(os.path.join(outdir, "concordance.pairs.tsv")) as fh:
+                header = fh.readline().rstrip("\n").split("\t")
+                for line in fh:
+                    row = dict(zip(header, line.rstrip("\n").split("\t")))
+                    verdicts[(row["sample_a"], row["sample_b"])] = row["verdict"]
+                    notes[(row["sample_a"], row["sample_b"])] = row["note"]
+            return verdicts, notes
+
+        def expect(label, cond):
+            print("%s %s" % ("ok " if cond else "FAIL", label))
+            if not cond:
+                failures.append(label)
+
+        v, n = with_manifest([("R1", "P1"), ("R2", "P9")])
+        expect("registry sample of the same subject, identical -> CONFIRMED_MATCH",
+               v.get(("S1", "R1")) == "CONFIRMED_MATCH" and "same subject" in n.get(("S1", "R1"), ""))
+        expect("registry sample of a different subject, unrelated -> not reported",
+               ("S4", "R2") not in v)
+
+        v, n = with_manifest([("R1", "P99"), ("R2", "P9")])
+        expect("registry sample of a different subject, identical -> UNEXPECTED_DUPLICATE",
+               v.get(("S1", "R1")) == "UNEXPECTED_DUPLICATE"
+               and "different subject" in n.get(("S1", "R1"), ""))
+
+        v, n = with_manifest([("R1", "P1"), ("R2", "P3")])
+        expect("registry sample of the same subject, unrelated -> SAMPLE_SWAP",
+               v.get(("S4", "R2")) == "SAMPLE_SWAP")
+
+        v, n = with_manifest([("R2", "P9")])
+        expect("registry sample with no subject on record keeps REGISTRY_MATCH",
+               v.get(("S1", "R1")) == "REGISTRY_MATCH")
 
         # ---- exit code contract ----
         rc = subprocess.run(cmd + ["--fail-on-discordance"],

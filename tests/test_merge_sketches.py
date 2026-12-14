@@ -27,9 +27,43 @@ def stage(root, prior, fresh):
                     fh.write(content)
 
 
-def run(prior, fresh, on_conflict="error"):
+def samples_table(rows):
+    """rows: (sample, subject, in_samplesheet) -> a concordance.samples.tsv."""
+    lines = ["sample_id\tsubject\tin_samplesheet"]
+    lines += ["%s\t%s\t%s" % row for row in rows]
+    return "\n".join(lines) + "\n"
+
+
+def manifest_table(rows, with_subject=True):
+    """rows: (sample, subject) -> a registry_manifest.tsv."""
+    if with_subject:
+        lines = ["sample\tsubject\tsha256\tbytes\tsource"]
+        lines += ["%s\t%s\tx\t1\tfresh" % row for row in rows]
+    else:
+        lines = ["sample\tsha256\tbytes\tsource"]
+        lines += ["%s\tx\t1\tfresh" % row[0] for row in rows]
+    return "\n".join(lines) + "\n"
+
+
+def stage_meta(root, meta):
+    """meta is a list of {file name: content}, one per directory."""
+    for i, group in enumerate(meta, 1):
+        os.makedirs(os.path.join(root, f"meta{i}"))
+        for name, content in group.items():
+            with open(os.path.join(root, f"meta{i}", name), "w") as fh:
+                fh.write(content)
+
+
+def subjects_of(manifest_lines):
+    header = manifest_lines[0].split("\t")
+    col = header.index("subject")
+    return {line.split("\t")[0]: line.split("\t")[col] for line in manifest_lines[1:]}
+
+
+def run(prior, fresh, on_conflict="error", meta=()):
     with tempfile.TemporaryDirectory() as root:
         stage(root, prior, fresh)
+        stage_meta(root, meta)
         proc = subprocess.run(
             [sys.executable, SCRIPT, "--on-conflict", on_conflict],
             cwd=root, capture_output=True, text=True)
@@ -84,6 +118,49 @@ def main():
 
     r = run([], [])
     check("nothing to merge stops", r["rc"] != 0 and "No sketches" in r["err"], str(r))
+
+    table = lambda *rows: {"concordance.samples.tsv": samples_table(rows)}
+
+    r = run([], [{"s1": "a", "s2": "b"}], meta=[table(("s1", "pA", "yes"), ("s2", "pB", "yes"))])
+    check("subjects come from the identity QC sample tables",
+          r["rc"] == 0 and subjects_of(r["manifest"]) == {"s1": "pA", "s2": "pB"}, str(r))
+    check("manifest header carries the subject column",
+          r["rc"] == 0 and r["manifest"][0] == "sample\tsubject\tsha256\tbytes\tsource", str(r.get("manifest")))
+
+    r = run([], [{"s1": "a"}], meta=[table(("s1", "pA", "yes"), ("r1", "pZ", "no (registry)"))])
+    check("registry rows in a sample table are not taken as subjects",
+          r["rc"] == 0 and subjects_of(r["manifest"]) == {"s1": "pA"}, str(r))
+
+    r = run([{"s1": "a"}], [{"s2": "b"}],
+            meta=[{"registry_manifest.tsv": manifest_table([("s1", "pA")])}, table(("s2", "pB", "yes"))])
+    check("a previous manifest keeps its subjects",
+          r["rc"] == 0 and subjects_of(r["manifest"]) == {"s1": "pA", "s2": "pB"}, str(r))
+
+    r = run([{"s1": "a"}], [{"s1": "a"}],
+            meta=[{"registry_manifest.tsv": manifest_table([("s1", "")], with_subject=False)},
+                  table(("s1", "pA", "yes"))])
+    check("an old registry without subjects is backfilled from identical new sketches",
+          r["rc"] == 0 and subjects_of(r["manifest"]) == {"s1": "pA"}
+          and r["summary"]["without_subject"] == 0, str(r))
+
+    r = run([{"s1": "a"}], [{"s1": "a"}],
+            meta=[{"registry_manifest.tsv": manifest_table([("s1", "pA")])}, table(("s1", "pB", "yes"))])
+    check("the same sample under a different subject stops by default",
+          r["rc"] != 0 and "different subject" in r["err"] and "s1" in r["err"], str(r))
+
+    r = run([{"s1": "a"}], [{"s1": "a"}], on_conflict="replace",
+            meta=[{"registry_manifest.tsv": manifest_table([("s1", "pA")])}, table(("s1", "pB", "yes"))])
+    check("replace keeps the new subject",
+          r["rc"] == 0 and subjects_of(r["manifest"]) == {"s1": "pB"}, str(r))
+
+    r = run([], [{"s1": "a"}], meta=[table(("s1", "pA", "yes")), table(("s1", "pB", "yes"))])
+    check("two new datasets naming different subjects for one sample stop",
+          r["rc"] != 0 and "two subjects" in r["err"], str(r))
+
+    r = run([], [{"s1": "a"}])
+    check("no subject information leaves the subject blank and warns",
+          r["rc"] == 0 and subjects_of(r["manifest"]) == {"s1": ""}
+          and r["summary"]["without_subject"] == 1 and "no subject" in r["err"], str(r))
 
     print()
     if failures:

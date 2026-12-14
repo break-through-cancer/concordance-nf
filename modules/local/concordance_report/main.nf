@@ -23,6 +23,7 @@ process CONCORDANCE_REPORT {
     path contamination_pairs
     path contamination_samples
     path ancestry_tsv
+    path registry_manifest
     path report_script
 
     output:
@@ -41,6 +42,7 @@ process CONCORDANCE_REPORT {
     def contam_pairs_arg  = contamination_pairs   ? "--contamination-pairs ${contamination_pairs}"     : ''
     def contam_samp_arg   = contamination_samples ? "--contamination-samples ${contamination_samples}" : ''
     def ancestry_arg      = ancestry_tsv          ? "--ancestry ${ancestry_tsv}"                       : ''
+    def registry_arg      = registry_manifest     ? "--registry-manifest ${registry_manifest}"         : ''
     """
     python3 ${report_script} \\
         --pairs ${pairs_tsv} \\
@@ -49,6 +51,7 @@ process CONCORDANCE_REPORT {
         ${contam_pairs_arg} \\
         ${contam_samp_arg} \\
         ${ancestry_arg} \\
+        ${registry_arg} \\
         --run-name '${meta.id}' \\
         --min-sites ${params.min_sites} \\
         --min-depth ${params.min_depth} \\

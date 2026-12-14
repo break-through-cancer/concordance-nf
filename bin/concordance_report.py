@@ -140,9 +140,27 @@ def read_samplesheet(path):
     return declared
 
 
-def expectation_for(a, b, declared):
+def read_registry_subjects(path):
+    """sample -> subject from a registry manifest; samples recorded without one are left out."""
+    subjects = {}
+    for row in read_tsv(path):
+        name = pick(row, "sample")
+        subject = pick(row, "subject")
+        if name and subject:
+            subjects[name] = subject
+    return subjects
+
+
+def expectation_for(a, b, declared, registry_subjects=None):
     da, db = declared.get(a), declared.get(b)
     if da is None or db is None:
+        # a declared sample against a registry sample whose subject is on record:
+        # the registry has no family, so a different subject counts as unrelated
+        known = registry_subjects or {}
+        other = b if da is not None else a
+        mine = da if da is not None else db
+        if mine is not None and other in known:
+            return EXP_SAME_SUBJECT if known[other] == mine["subject"] else EXP_UNRELATED
         return EXP_UNKNOWN
     if da["subject"] == db["subject"]:
         return EXP_SAME_SUBJECT
@@ -209,6 +227,14 @@ def verdict_for(expectation, observed):
     return ("NOT_REPORTED", PASS, "")
 
 
+REGISTRY_NOTES = {
+    "CONFIRMED_MATCH":       "matches a registry sample of the same subject",
+    "SAMPLE_SWAP":           "recorded as the same subject as a registry sample but the genotypes disagree",
+    "UNEXPECTED_DUPLICATE":  "identical to a registry sample recorded under a different subject",
+    "UNEXPECTED_RELATEDNESS": "related to a registry sample recorded under a different subject",
+}
+
+
 # ---------------------------------------------------------------------------
 # per-sample QC
 # ---------------------------------------------------------------------------
@@ -243,7 +269,8 @@ def infer_sex(row):
     return "ambiguous", "X het %.3f, Y/auto depth %.2f" % (x_het_rate, y_ratio)
 
 
-def build_sample_table(sample_rows, declared, contam_samples, contam_pairs, ancestry, t):
+def build_sample_table(sample_rows, declared, contam_samples, contam_pairs, ancestry, t,
+                       registry_subjects=None):
     # top contaminator per sample, from the anchored pairwise MLE
     worst_contaminator = {}
     for row in contam_pairs:
@@ -331,7 +358,7 @@ def build_sample_table(sample_rows, declared, contam_samples, contam_pairs, ance
 
         out.append({
             "sample_id":            sid,
-            "subject":              decl["subject"] if decl else "",
+            "subject":              decl["subject"] if decl else (registry_subjects or {}).get(sid, ""),
             "family":               decl["family"] if decl else "",
             "batch":                decl["batch"] if decl else "",
             "in_samplesheet":       "yes" if decl else "no (registry)",
@@ -353,7 +380,7 @@ def build_sample_table(sample_rows, declared, contam_samples, contam_pairs, ance
 # ---------------------------------------------------------------------------
 # pair analysis
 # ---------------------------------------------------------------------------
-def build_pair_table(pair_rows, declared, t):
+def build_pair_table(pair_rows, declared, t, registry_subjects=None):
     results = []
     for row in pair_rows:
         a = pick(row, "sample_a")
@@ -371,15 +398,19 @@ def build_pair_table(pair_rows, declared, t):
         conc        = as_float(pick(row, "concordance", "homozygous_concordance"), default=-1.0)
         ibs0_rate   = (ibs0 / float(n_sites)) if n_sites > 0 else 1.0
 
-        expectation = expectation_for(a, b, declared)
+        expectation = expectation_for(a, b, declared, registry_subjects)
         observed    = classify_pair(relatedness, ibs0_rate, n_sites, t)
         verdict, severity, note = verdict_for(expectation, observed)
+        from_registry = a not in declared or b not in declared
+        if from_registry and expectation != EXP_UNKNOWN and verdict in REGISTRY_NOTES:
+            note = REGISTRY_NOTES[verdict]
+        known = registry_subjects or {}
 
         results.append({
             "sample_a":         a,
             "sample_b":         b,
-            "subject_a":        declared.get(a, {}).get("subject", ""),
-            "subject_b":        declared.get(b, {}).get("subject", ""),
+            "subject_a":        declared.get(a, {}).get("subject") or known.get(a, ""),
+            "subject_b":        declared.get(b, {}).get("subject") or known.get(b, ""),
             "expectation":      expectation,
             "relatedness":      round(relatedness, 4),
             "ibs0":             ibs0,
@@ -393,6 +424,7 @@ def build_pair_table(pair_rows, declared, t):
             "verdict":          verdict,
             "severity":         severity,
             "note":             note,
+            "registry":         from_registry,
         })
     return results
 
@@ -403,9 +435,9 @@ def is_reportable(pair):
     they are not plainly unrelated, otherwise a large registry drowns the table
     in N-squared uninteresting rows.
     """
-    if pair["expectation"] != EXP_UNKNOWN:
-        return True
-    return pair["verdict"] != "NOT_REPORTED"
+    if pair["registry"] and pair["verdict"] in ("CONFIRMED_DISTINCT", "NOT_REPORTED"):
+        return False
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -695,6 +727,8 @@ def main(argv=None):
     ap.add_argument("--contamination-pairs", default=None)
     ap.add_argument("--contamination-samples", default=None)
     ap.add_argument("--ancestry", default=None)
+    ap.add_argument("--registry-manifest", default=None,
+                    help="registry_manifest.tsv; its subjects set the expectation for registry pairs")
     ap.add_argument("--run-name", default="cohort")
     ap.add_argument("--outdir", default=".")
     ap.add_argument("--min-sites", type=int, default=1000)
@@ -727,10 +761,11 @@ def main(argv=None):
     contam_samples  = read_tsv(args.contamination_samples)
     ancestry        = read_tsv(args.ancestry)
 
-    all_pairs = build_pair_table(pair_rows, declared, t)
+    registry_subjects = read_registry_subjects(args.registry_manifest)
+    all_pairs = build_pair_table(pair_rows, declared, t, registry_subjects)
     pairs     = [p for p in all_pairs if is_reportable(p)]
     samples   = build_sample_table(sample_rows, declared, contam_samples, contam_pairs,
-                                   ancestry, t)
+                                   ancestry, t, registry_subjects)
 
     # a registry sample was judged in the run that sketched it; its status
     # stays in the table as context and does not count toward this run

@@ -14,6 +14,7 @@ process MERGE_SKETCHES {
     input:
     path prior, stageAs: 'prior?/*'
     path fresh, stageAs: 'fresh?/*'
+    path meta, stageAs: 'meta?/*'
     path merge_script
 
     output:

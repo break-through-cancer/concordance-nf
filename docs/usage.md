@@ -86,6 +86,23 @@ Pairs in which neither sample is in the samplesheet are skipped, so duplicates
 already archived in the registry do not warn on every run. The summary JSON
 reports the count as `n_pairs_registry_only_skipped`.
 
+A registry built with `main_registry.nf` holds a `registry_manifest.tsv` with the
+subject of every sample. When `--registry` points at such a registry, a new
+sample is judged against each registry sample as if both had been in the
+samplesheet:
+
+| Registry sample | Observed | Verdict |
+|---|---|---|
+| Same subject | identical | `CONFIRMED_MATCH` (pass) |
+| Same subject | not identical | `SAMPLE_SWAP` (fail) |
+| Different subject | identical | `UNEXPECTED_DUPLICATE` (fail) |
+| Different subject | related | `UNEXPECTED_RELATEDNESS` (warn) |
+
+A registry without subjects, such as a directory of copied sketches, has no
+manifest. Every match then stays a `REGISTRY_MATCH` warning. The registry has no
+family column, so a different subject counts as unrelated; siblings enrolled
+separately appear as `UNEXPECTED_RELATEDNESS`.
+
 ## Running on Cirro
 
 `.cirro/` holds two processes. Sample Identity QC takes the samplesheet as a

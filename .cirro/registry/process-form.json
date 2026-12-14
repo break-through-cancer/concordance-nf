@@ -1,7 +1,7 @@
 {
   "form": {
     "title": "Sketch Registry",
-    "description": "Merges the sketches from Sample Identity QC runs into one registry dataset. Give that dataset to a later Sample Identity QC run, and every sample is compared against everything in it. Sketches fully identify an individual, so restrict access to the registry dataset as you would for genotype data.",
+    "description": "Merges the sketches from Sample Identity QC runs into one registry dataset. Give that dataset to a later Sample Identity QC run, and every sample is compared against everything in it. The registry records the subject of every sample, so a later run can tell a repeat of the same subject from a duplicate. Sketches fully identify an individual, so restrict access to the registry dataset as you would for genotype data.",
     "type": "object",
     "required": ["sketches"],
     "properties": {
@@ -21,8 +21,8 @@
         "process": ["process-btc-sketch-registry-1-0"]
       },
       "on_conflict": {
-        "title": "When a sample is already in the registry with different content",
-        "description": "The same sample id with a different sketch means the sample was re-sequenced, or an id was reused for another individual. Stopping lets you decide which; replacing keeps the new sketch. Identical sketches merge silently either way.",
+        "title": "When a sample is already in the registry with a different sketch or subject",
+        "description": "The same sample id with a different sketch means the sample was re-sequenced, or an id was reused for another individual. The same id under a different subject is treated the same way. Stopping lets you decide which; replacing keeps the new sketch. Identical sketches merge silently either way.",
         "type": "string",
         "enum": ["error", "replace"],
         "enumNames": ["Stop the merge", "Replace with the new sketch"],

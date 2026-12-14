@@ -73,7 +73,7 @@
       },
       "registry": {
         "title": "Sketch registry",
-        "description": "Optional. A registry dataset from the Sketch Registry process. Every sample is also compared against it, which is how a patient enrolled under another study is found. A registry sketch for a sample in this run is ignored.",
+        "description": "Optional. A registry dataset from the Sketch Registry process. Every sample is also compared against it, which is how a patient enrolled under another study is found. A registry sketch for a sample in this run is ignored. A match to a sample of the same subject passes; a match to a different subject fails.",
         "type": "string",
         "format": "directory-path",
         "process": ["process-btc-sketch-registry-1-0"]
