@@ -732,12 +732,15 @@ def main(argv=None):
     samples   = build_sample_table(sample_rows, declared, contam_samples, contam_pairs,
                                    ancestry, t)
 
+    # a registry sample was judged in the run that sketched it; its status
+    # stays in the table as context and does not count toward this run
+    in_run = [s for s in samples if s["in_samplesheet"] == "yes"]
     n_fail = sum(1 for p in pairs if p["severity"] == FAIL) + \
-             sum(1 for s in samples if s["status"] == FAIL)
+             sum(1 for s in in_run if s["status"] == FAIL)
     n_warn = sum(1 for p in pairs if p["severity"] == WARN) + \
-             sum(1 for s in samples if s["status"] == WARN)
+             sum(1 for s in in_run if s["status"] == WARN)
     n_pass = sum(1 for p in pairs if p["severity"] == PASS) + \
-             sum(1 for s in samples if s["status"] == PASS)
+             sum(1 for s in in_run if s["status"] == PASS)
 
     # samples declared in the sheet that somalier never produced a sketch for
     seen = {s["sample_id"] for s in samples}

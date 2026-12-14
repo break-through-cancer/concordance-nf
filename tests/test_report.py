@@ -212,6 +212,11 @@ def main():
             failures.append("summary should record exactly one SAMPLE_SWAP")
         if summary["n_pairs_registry_only_skipped"] != 1:
             failures.append("summary should record one skipped registry-only pair")
+        counted = summary["n_pass"] + summary["n_warn"] + summary["n_fail"]
+        expected = summary["n_pairs_evaluated"] + summary["n_samples_declared"]
+        if counted != expected:
+            failures.append("registry samples must not count toward the verdict totals: %d counted, %d expected"
+                            % (counted, expected))
 
         html = open(os.path.join(out, "concordance_report.html")).read()
         for needle in ("<title>", "Relatedness matrix", "SAMPLE_SWAP", "</html>"):
