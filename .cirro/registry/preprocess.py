@@ -52,7 +52,7 @@ def main():
     ds.remove_param("sketches")
 
     if previous:
-        ds.add_param("previous_registry", previous)
+        ds.add_param("previous_registry", previous, overwrite=True)
     elif "previous_registry" in ds.params:
         ds.remove_param("previous_registry")
 

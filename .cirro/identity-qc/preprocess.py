@@ -163,7 +163,7 @@ def main():
 
     registry = ds.params.get("registry")
     if registry:
-        ds.add_param("registry", strip_trailing_slash(registry))
+        ds.add_param("registry", strip_trailing_slash(registry), overwrite=True)
     elif "registry" in ds.params:
         ds.remove_param("registry")
 
